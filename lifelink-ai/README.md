@@ -2,6 +2,25 @@
 
 Full-stack blood donation, emergency SOS coordination, component-level blood bank inventory, camp management, and ML demand/fraud platform built with **Next.js (App Router + TypeScript + Tailwind CSS)**, **FastAPI + SQLAlchemy + scikit-learn**, and **Supabase (PostgreSQL + Auth + Realtime + Storage)**.
 
+## Features
+
+### Core Platform
+- **Donor, Patient, Hospital, Blood Bank, Camp Organizer & Admin Portals**: Role-based workflows with Supabase Auth, RLS policies, and local Dev Quick-Login.
+- **Emergency Blood Requests & Smart Donor Matching**: Component-specific ABO/Rh compatibility (`Whole Blood`, `PRBC`, `Platelets`, `FFP`), Haversine distance ranking, and privacy-first contact masking until explicit donor consent.
+- **AI Emergency Assistant**: Multilingual (`EN` / `HI` / `MR`) triage drawer with Web Speech API voice input and 1-click Emergency SOS pre-fill.
+- **Blood Inventory & Donation Camps**: Quarantine-before-release stock ledgers, expiry alerts, QR camp slot registration, and duplicate-guarded attendance check-in.
+- **ML Demand Forecasting & Hybrid Fraud Detection**: `RandomForestRegressor` / `HistGradientBoostingRegressor` demand forecasting with benchmark metrics, plus `IsolationForest` + SHA-256 duplicate-document fraud scoring (never auto-rejects).
+
+### Advanced Modules
+1. **LifeLink Command Center (`/command-center`)**: Live emergency request monitoring, Leaflet regional map, blood bank & hospital status, shortage alerts, response-time telemetry, activity timeline, and regional supply/demand charts.
+2. **Blood Transportation Coordination (`/dashboard/transport`)**: Authorized transport partner registration, dispatch assignment, status tracking, QR delivery confirmation, and cold-chain temperature logging (`2°C–6°C`).
+3. **Family Emergency Control Room (`/family-control-room`)**: Consent-scoped care circles, family coordinator assignment, request progress tracking, and explicit permission-based document sharing.
+4. **Volunteer Network (`/dashboard/volunteer`)**: Volunteer profiles, emergency assistance & camp support tasks, task claiming, and verified contribution hours.
+5. **Life Impact & Recognition (`/impact`)**: Verified donation milestones, achievement badges, community impact reports, downloadable SVG certificates, and 90-day clinical cooldown safeguards.
+6. **Regional Blood Coverage Intelligence (`/regional-intelligence`)**: District-level supply/demand analytics, underserved area detection, donation camp location recommendations, and blood bank distribution maps.
+7. **Intelligent Document Processing (`/dashboard/admin`)**: Secure file persistence, SHA-256 duplicate detection, OCR text/field extraction, and mandatory human admin approval queue (never auto-approved by OCR/AI).
+8. **Emergency Accessibility Mode**: Global toolbar with Large 1-Tap SOS button, Web Speech voice navigation, English/Hindi/Marathi UI switching, High-Contrast mode, Low-Bandwidth mode, keyboard shortcuts (`Ctrl+K` command palette), and `sms:` fallback.
+
 ## Project Structure
 
 - `backend/` — FastAPI REST API (`/api/v1`), SQLAlchemy ORM models, ML engines (ABO/Rh component compatibility + Haversine matching, EN/HI/MR assistant NLP, Random Forest & HistGradientBoosting demand forecaster, Isolation Forest fraud detector), Command Center, Cold-Chain Transport, Family Control Room, Volunteer Network, Life Impact & Certificates, Regional Coverage Intelligence, Document OCR review queue, and pytest suite.

@@ -1,4 +1,44 @@
-# RaktSetu — Real-Time Emergency Blood Bank & Hospital Network
+# BloodBank Ecosystem — LifeLink AI & RaktSetu
+
+This repository contains two complementary emergency blood bank and hospital coordination platforms:
+
+1. **[`lifelink-ai/`](./lifelink-ai/README.md) — LifeLink AI**: Full-stack intelligent blood donation & emergency response ecosystem (**Next.js App Router + FastAPI + SQLAlchemy + scikit-learn + Supabase**).
+2. **Root (`./`) — RaktSetu**: Mobile-first emergency blood bank inventory and 60-minute SOS reservation lock platform (**Next.js App Router + TypeScript + Tailwind CSS + Supabase**).
+
+---
+
+## Part 1: LifeLink AI (`lifelink-ai/`)
+
+Full-stack blood donation, emergency SOS coordination, component-level blood bank inventory, camp management, cold-chain transport, and ML demand/fraud platform.
+
+### Core & Advanced Features
+- **8 Role-Based Portals**: Donor, Patient, Hospital, Blood Bank, Camp Organizer, Volunteer, Transport Partner, and Admin (`/dashboard/*`).
+- **LifeLink Command Center (`/command-center`)**: Live emergency request monitoring, Leaflet regional map, blood bank & hospital status, shortage alerts, response-time telemetry, activity timeline, and regional supply/demand charts.
+- **Blood Transportation Coordination (`/dashboard/transport`)**: Authorized transport partner registration, dispatch assignment, status tracking, QR delivery confirmation, and cold-chain temperature logging (`2°C–6°C`).
+- **Family Emergency Control Room (`/family-control-room`)**: Consent-scoped care circles, family coordinator assignment, request progress tracking, and explicit permission-based document sharing.
+- **Volunteer Network (`/dashboard/volunteer`)**: Volunteer profiles, emergency assistance & camp support tasks, task claiming, and verified contribution hours.
+- **Life Impact & Recognition (`/impact`)**: Verified donation milestones, achievement badges, community impact reports, downloadable SVG certificates, and 90-day clinical cooldown safeguards.
+- **Regional Blood Coverage Intelligence (`/regional-intelligence`)**: District-level supply/demand analytics, underserved area detection, donation camp location recommendations, and blood bank distribution maps.
+- **Intelligent Document Processing (`/dashboard/admin`)**: Secure file persistence, SHA-256 duplicate detection, OCR text/field extraction, and mandatory human admin approval queue (never auto-approved by OCR/AI).
+- **Emergency Accessibility Mode**: Global toolbar with Large 1-Tap SOS button, Web Speech voice navigation, English/Hindi/Marathi UI switching, High-Contrast mode, Low-Bandwidth mode, `Ctrl+K` Command Palette, and `sms:` fallback.
+- **AI & ML Engines**: Multilingual (`EN`/`HI`/`MR`) emergency triage drawer, ABO/Rh component compatibility + Haversine smart donor matching, `RandomForestRegressor`/`HistGradientBoostingRegressor` demand forecasting, and `IsolationForest` hybrid fraud scoring.
+
+### Running LifeLink AI Locally
+```powershell
+# 1. Start FastAPI Backend (:8000)
+cd lifelink-ai/backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+
+# 2. Start Next.js Frontend (:3000)
+cd lifelink-ai/frontend
+npm install
+npm run dev
+```
+See [`lifelink-ai/README.md`](./lifelink-ai/README.md) for full test commands (`pytest`, `tsc`, `next build`) and Supabase migrations (`001`–`006`).
+
+---
+
+## Part 2: RaktSetu — Real-Time Emergency Blood Bank & Hospital Network (`./`)
 
 Mobile-first emergency blood bank inventory and hospital SOS dispatch platform built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **Supabase (PostgreSQL + Auth + Realtime)**.
 

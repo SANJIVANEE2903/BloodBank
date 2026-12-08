@@ -4,9 +4,9 @@ Full-stack blood donation, emergency SOS coordination, component-level blood ban
 
 ## Project Structure
 
-- `backend/` — FastAPI REST API (`/api/v1`), SQLAlchemy ORM models, ML engines (ABO/Rh component compatibility + Haversine matching, EN/HI/MR assistant NLP, Random Forest & HistGradientBoosting demand forecaster, Isolation Forest fraud detector), and pytest suite.
-- `frontend/` — Next.js App Router frontend with landing page, auth pages, Emergency SOS console (`/emergency/sos`), Donation Camps (`/camps`), AI Emergency Assistant drawer, and 6 role portals (`/dashboard/donor`, `/dashboard/patient`, `/dashboard/hospital`, `/dashboard/blood-bank`, `/dashboard/organizer`, `/dashboard/admin`).
-- `supabase/` — Ordered PostgreSQL migrations (`001`–`005`) with RLS policies, realtime publications, storage buckets, and `seed.sql`.
+- `backend/` — FastAPI REST API (`/api/v1`), SQLAlchemy ORM models, ML engines (ABO/Rh component compatibility + Haversine matching, EN/HI/MR assistant NLP, Random Forest & HistGradientBoosting demand forecaster, Isolation Forest fraud detector), Command Center, Cold-Chain Transport, Family Control Room, Volunteer Network, Life Impact & Certificates, Regional Coverage Intelligence, Document OCR review queue, and pytest suite.
+- `frontend/` — Next.js App Router frontend with live-stats landing page, auth pages, Emergency SOS console (`/emergency/sos`), Donation Camps (`/camps`), Command Center (`/command-center`), Family Emergency Control Room (`/family-control-room`), Regional Coverage Intelligence (`/regional-intelligence`), Life Impact & Certificates (`/impact`), AI Emergency Assistant drawer, Emergency Accessibility Toolbar (EN/HI/MR, High-Contrast, Low-Bandwidth, Voice Nav, Large SOS, SMS fallback), `Ctrl+K` Command Palette, and **8 role portals** (`/dashboard/donor`, `/dashboard/patient`, `/dashboard/hospital`, `/dashboard/blood-bank`, `/dashboard/organizer`, `/dashboard/volunteer`, `/dashboard/transport`, `/dashboard/admin`).
+- `supabase/` — Ordered PostgreSQL migrations (`001`–`006`) with RLS policies, realtime publications, storage buckets, and `seed.sql`.
 
 ## Local Development Setup
 
@@ -38,6 +38,8 @@ Use the top-bar / sidebar **Dev Role Quick-Login** or `/auth/login` to switch be
 - **Hospital**: `hospital@lifelink.demo` (`/dashboard/hospital`)
 - **Blood Bank**: `bank@lifelink.demo` (`/dashboard/blood-bank`)
 - **Camp Organizer**: `organizer@lifelink.demo` (`/dashboard/organizer`)
+- **Volunteer**: `volunteer@lifelink.demo` (`/dashboard/volunteer`)
+- **Transport Partner**: `transport@lifelink.demo` (`/dashboard/transport`)
 - **Admin**: `admin@lifelink.demo` (`/dashboard/admin`)
 
 ## Running Tests & Type Checks
@@ -55,6 +57,6 @@ npm run build
 
 ## Connecting Live Supabase
 
-1. Run `supabase/migrations/001_core_identity_facilities.sql` through `005_realtime_and_storage.sql` and `supabase/seed.sql` in your Supabase SQL editor.
+1. Run `supabase/migrations/001_core_identity_facilities.sql` through `006_advanced_modules.sql` and `supabase/seed.sql` in your Supabase SQL editor.
 2. Configure `lifelink-ai/backend/.env` (from `.env.example`) with your Supabase PostgreSQL `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`, and set `ALLOW_DEV_AUTH_HEADER=false` in production.
 3. Configure `lifelink-ai/frontend/.env.local` (from `.env.local.example`) with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.

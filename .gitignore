@@ -14,10 +14,11 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# local databases
+# local databases & uploads
 *.db
 *.sqlite
 *.sqlite3
+uploads/
 
 # testing
 coverage/

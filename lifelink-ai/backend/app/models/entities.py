@@ -332,3 +332,156 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     metadata_json: Mapped[dict] = mapped_column('metadata', JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TransportPartner(Base):
+    __tablename__ = 'transport_partners'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    profile_id: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'), unique=True)
+    organization_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    vehicle_number: Mapped[str] = mapped_column(String(50), nullable=False)
+    license_number: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    cold_chain_capable: Mapped[bool] = mapped_column(Boolean, default=True)
+    verification_status: Mapped[str] = mapped_column(String(30), default='pending')
+    district: Mapped[str] = mapped_column(String(100), default='Pune')
+    phone: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TransportDispatch(Base):
+    __tablename__ = 'transport_dispatches'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    request_id: Mapped[str] = mapped_column(String(36), ForeignKey('blood_requests.id', ondelete='CASCADE'))
+    blood_bank_id: Mapped[str] = mapped_column(String(36), ForeignKey('blood_banks.id'))
+    partner_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('transport_partners.id'), nullable=True)
+    assigned_by: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id'))
+    status: Mapped[str] = mapped_column(String(30), default='assigned')
+    qr_delivery_code: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    pickup_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    delivery_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    temperature_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ColdChainLog(Base):
+    __tablename__ = 'cold_chain_logs'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    dispatch_id: Mapped[str] = mapped_column(String(36), ForeignKey('transport_dispatches.id', ondelete='CASCADE'))
+    recorded_by: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id'))
+    temperature_c: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default='normal')
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class FamilyCircle(Base):
+    __tablename__ = 'family_circles'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    patient_profile_id: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'))
+    request_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('blood_requests.id', ondelete='SET NULL'), nullable=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    coordinator_profile_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('profiles.id'), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class FamilyMember(Base):
+    __tablename__ = 'family_members'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    circle_id: Mapped[str] = mapped_column(String(36), ForeignKey('family_circles.id', ondelete='CASCADE'))
+    member_profile_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('profiles.id'), nullable=True)
+    invited_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    member_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    relationship: Mapped[str] = mapped_column(String(80), default='Family')
+    is_coordinator: Mapped[bool] = mapped_column(Boolean, default=False)
+    consent_status: Mapped[str] = mapped_column(String(20), default='invited')
+    can_view_documents: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class FamilyDocumentPermission(Base):
+    __tablename__ = 'family_document_permissions'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    circle_id: Mapped[str] = mapped_column(String(36), ForeignKey('family_circles.id', ondelete='CASCADE'))
+    document_id: Mapped[str] = mapped_column(String(36), ForeignKey('uploaded_documents.id', ondelete='CASCADE'))
+    member_id: Mapped[str] = mapped_column(String(36), ForeignKey('family_members.id', ondelete='CASCADE'))
+    granted_by: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id'))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    granted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class VolunteerProfile(Base):
+    __tablename__ = 'volunteer_profiles'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    profile_id: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'), unique=True)
+    skills: Mapped[list] = mapped_column(JSON, default=list)
+    district: Mapped[str] = mapped_column(String(100), default='Pune')
+    availability_status: Mapped[str] = mapped_column(String(30), default='available')
+    verified_hours: Mapped[float] = mapped_column(Float, default=0.0)
+    tasks_completed: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class VolunteerTask(Base):
+    __tablename__ = 'volunteer_tasks'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default='')
+    task_type: Mapped[str] = mapped_column(String(40), default='emergency_assist')
+    district: Mapped[str] = mapped_column(String(100), default='Pune')
+    camp_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('donation_camps.id'), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('blood_requests.id'), nullable=True)
+    assigned_volunteer_id: Mapped[str | None] = mapped_column(String(36), ForeignKey('volunteer_profiles.id'), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id'))
+    status: Mapped[str] = mapped_column(String(30), default='open')
+    verified_hours: Mapped[float] = mapped_column(Float, default=0.0)
+    verified_by: Mapped[str | None] = mapped_column(String(36), ForeignKey('profiles.id'), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class ImpactBadge(Base):
+    __tablename__ = 'impact_badges'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    profile_id: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'))
+    badge_code: Mapped[str] = mapped_column(String(60), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default='')
+    awarded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class DonationCertificate(Base):
+    __tablename__ = 'donation_certificates'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    profile_id: Mapped[str] = mapped_column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'))
+    certificate_code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(30), default='donation')
+    reference_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class DocumentOcrRecord(Base):
+    __tablename__ = 'document_ocr_records'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    document_id: Mapped[str] = mapped_column(String(36), ForeignKey('uploaded_documents.id', ondelete='CASCADE'), unique=True)
+    extracted_text: Mapped[str] = mapped_column(Text, default='')
+    extracted_fields: Mapped[dict] = mapped_column(JSON, default=dict)
+    ocr_confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    ocr_engine: Mapped[str] = mapped_column(String(60), default='heuristic_fallback')
+    review_status: Mapped[str] = mapped_column(String(30), default='pending_review')
+    reviewed_by: Mapped[str | None] = mapped_column(String(36), ForeignKey('profiles.id'), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

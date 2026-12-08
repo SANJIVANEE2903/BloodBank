@@ -59,6 +59,22 @@ interface AuditLogRow {
   created_at: string;
 }
 
+interface DocumentQueueRow {
+  ocr_id: string;
+  document_id: string;
+  request_id: string | null;
+  mime_type: string;
+  file_hash: string;
+  duplicate_count: number;
+  verified: boolean;
+  extracted_text: string;
+  ocr_confidence: number;
+  ocr_engine: string;
+  review_status: 'pending_review' | 'approved' | 'rejected';
+  review_notes: string | null;
+  created_at: string;
+}
+
 export default function AdminCommandDashboardPage() {
   const { session, loginAsDemo, pushToast } = useLifeLink();
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
@@ -66,6 +82,8 @@ export default function AdminCommandDashboardPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [forecast, setForecast] = useState<DemandForecastResponse | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [docQueue, setDocQueue] = useState<DocumentQueueRow[]>([]);
+  const [docNotes, setDocNotes] = useState<Record<string, string>>({});
   const [fcDistrict, setFcDistrict] = useState('Pune');
   const [fcGroup, setFcGroup] = useState<BloodGroup>('O+');
   const [loading, setLoading] = useState(true);
@@ -79,18 +97,20 @@ export default function AdminCommandDashboardPage() {
     }
     setLoading(true);
     try {
-      const [ovRes, fraudRes, auditRes, fcRes] = await Promise.all([
+      const [ovRes, fraudRes, auditRes, fcRes, docRes] = await Promise.all([
         apiFetch<AdminOverviewResponse>('/admin/overview', {}, session),
         apiFetch<{ alerts: FraudAlertItem[] }>('/fraud/alerts', {}, session),
         apiFetch<{ audit_logs: AuditLogRow[] }>('/admin/audit-logs', {}, session),
         apiFetch<DemandForecastResponse>(
           `/analytics/demand/forecast?district=${encodeURIComponent(fcDistrict)}&blood_group=${encodeURIComponent(fcGroup)}&horizon=weekly`
         ),
+        apiFetch<{ documents: DocumentQueueRow[] }>('/documents/queue', {}, session),
       ]);
       setOverview(ovRes);
       setFraudAlerts(fraudRes.alerts);
       setAuditLogs(auditRes.audit_logs);
       setForecast(fcRes);
+      setDocQueue(docRes.documents);
     } catch (err) {
       pushToast({
         type: 'error',
@@ -157,6 +177,26 @@ export default function AdminCommandDashboardPage() {
         type: 'error',
         title: 'Fraud Review Failed',
         description: err instanceof Error ? err.message : 'Review notes must be at least 3 characters',
+      });
+    }
+  };
+
+  const handleReviewDocument = async (documentId: string, decision: 'approved' | 'rejected') => {
+    if (!session) return;
+    const notes = (docNotes[documentId] || '').trim() || `Document ${decision} by admin`;
+    try {
+      await apiFetch(
+        `/documents/${documentId}/review`,
+        { method: 'PATCH', body: JSON.stringify({ review_status: decision, review_notes: notes }) },
+        session
+      );
+      pushToast({ type: decision === 'approved' ? 'success' : 'info', title: `Document ${decision}` });
+      await loadData();
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Document Review Failed',
+        description: err instanceof Error ? err.message : 'Review notes required',
       });
     }
   };
@@ -400,6 +440,75 @@ export default function AdminCommandDashboardPage() {
               </div>
             </div>
             {forecast && <DemandForecastChart data={forecast} />}
+          </GlassCard>
+
+          {/* Document OCR & Human Verification Queue */}
+          <GlassCard className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-cyan-300">
+                <FileText className="h-5 w-5" />
+                <h2 className="text-base font-bold text-white">Intelligent Document Processing &amp; Verification Queue</h2>
+              </div>
+              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                Never Auto-Approved by OCR/AI
+              </span>
+            </div>
+            {docQueue.length === 0 ? (
+              <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400">
+                No uploaded medical documents awaiting review.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {docQueue.map((d) => (
+                  <div key={d.ocr_id} className="rounded-xl border border-slate-800 bg-slate-900/75 p-3.5 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-white">
+                        Doc {d.document_id.slice(0, 8)} · {d.mime_type} (OCR {Math.round(d.ocr_confidence * 100)}%)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {d.duplicate_count > 1 && (
+                          <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-300">
+                            Duplicate Hash ({d.duplicate_count}x)
+                          </span>
+                        )}
+                        <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                          {d.review_status}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="rounded-lg bg-slate-950/70 p-2 font-mono text-[11px] text-slate-300">
+                      {d.extracted_text}
+                    </p>
+                    {d.review_status === 'pending_review' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          aria-label="Document review notes"
+                          value={docNotes[d.document_id] || ''}
+                          onChange={(e) => setDocNotes((prev) => ({ ...prev, [d.document_id]: e.target.value }))}
+                          placeholder="Enter human verification note..."
+                          className="min-w-[200px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewDocument(d.document_id, 'approved')}
+                          className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-slate-950"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewDocument(d.document_id, 'rejected')}
+                          className="rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </GlassCard>
 
           {/* Audit Logs */}

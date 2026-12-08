@@ -1,4 +1,12 @@
-export type UserRole = 'donor' | 'patient' | 'hospital' | 'blood_bank' | 'organizer' | 'admin';
+export type UserRole =
+  | 'donor'
+  | 'patient'
+  | 'hospital'
+  | 'blood_bank'
+  | 'organizer'
+  | 'admin'
+  | 'volunteer'
+  | 'transport';
 export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
 export type ComponentCode = 'WHOLE_BLOOD' | 'PRBC' | 'PLATELETS' | 'FFP';
 export type UrgencyLevel = 'Critical' | 'High' | 'Moderate' | 'Planned';

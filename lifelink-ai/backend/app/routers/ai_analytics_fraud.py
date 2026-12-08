@@ -8,7 +8,7 @@ from app.core.rate_limit import limiter
 from app.core.security import AuthUser, get_optional_user, new_uuid, require_roles
 from app.ml.assistant_nlp import parse_emergency_message
 from app.ml.demand_forecaster import forecast_district_demand, train_and_evaluate_forecasters
-from app.models.entities import BloodInventory, BloodRequest, EmergencyAssistantSession, FraudAlert
+from app.models.entities import BloodBank, BloodInventory, BloodRequest, EmergencyAssistantSession, FraudAlert
 from app.schemas.domain import AssistantChatRequest, FraudReviewRequest
 from app.services.audit_service import write_audit_log
 
@@ -63,7 +63,12 @@ def get_demand_forecast(
     horizon: str = 'weekly',
     db: Session = Depends(get_db),
 ):
-    inv_rows = db.query(BloodInventory).filter(BloodInventory.blood_group == blood_group).all()
+    inv_rows = (
+        db.query(BloodInventory)
+        .join(BloodBank, BloodInventory.blood_bank_id == BloodBank.id)
+        .filter(BloodInventory.blood_group == blood_group, BloodBank.district == district)
+        .all()
+    )
     available = sum(r.units_available for r in inv_rows) if inv_rows else 12
     return forecast_district_demand(
         district=district,

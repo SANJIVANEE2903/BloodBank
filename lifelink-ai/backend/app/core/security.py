@@ -13,7 +13,7 @@ from app.core.database import get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-ALLOWED_ROLES = {'donor', 'patient', 'hospital', 'blood_bank', 'organizer', 'admin'}
+ALLOWED_ROLES = {'donor', 'patient', 'hospital', 'blood_bank', 'organizer', 'admin', 'volunteer', 'transport'}
 ALLOWED_DOCUMENT_MIMES = {'application/pdf', 'image/png', 'image/jpeg', 'image/webp'}
 MAX_DOCUMENT_BYTES = 5 * 1024 * 1024  # 5 MB
 

@@ -38,6 +38,8 @@ const FALLBACK_DEMO_ACCOUNTS: DemoAccount[] = [
   { profile_id: 'demo-hospital-1', email: 'hospital@lifelink.demo', full_name: 'Dr. Ananya Sharma (City General)', role: 'hospital', dev_jwt: '' },
   { profile_id: 'demo-bank-1', email: 'bank@lifelink.demo', full_name: 'Priya Nair (KEM Blood Bank)', role: 'blood_bank', dev_jwt: '' },
   { profile_id: 'demo-org-1', email: 'organizer@lifelink.demo', full_name: 'Vikram Patil (Youth Red Cross)', role: 'organizer', dev_jwt: '' },
+  { profile_id: 'demo-volunteer-1', email: 'volunteer@lifelink.demo', full_name: 'Meera Kulkarni (Volunteer)', role: 'volunteer', dev_jwt: '' },
+  { profile_id: 'demo-transport-1', email: 'transport@lifelink.demo', full_name: 'Suresh Pawar (MedExpress Cold-Chain)', role: 'transport', dev_jwt: '' },
   { profile_id: 'demo-admin-1', email: 'admin@lifelink.demo', full_name: 'Dr. Arvind Mehta (SBTC Admin)', role: 'admin', dev_jwt: '' },
 ];
 

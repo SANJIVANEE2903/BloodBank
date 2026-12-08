@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 BloodGroupType = Literal['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 ComponentCodeType = Literal['WHOLE_BLOOD', 'PRBC', 'PLATELETS', 'FFP']
 UrgencyType = Literal['Critical', 'High', 'Moderate', 'Planned']
-RoleType = Literal['donor', 'patient', 'hospital', 'blood_bank', 'organizer', 'admin']
+RoleType = Literal['donor', 'patient', 'hospital', 'blood_bank', 'organizer', 'admin', 'volunteer', 'transport']
 
 
 class BootstrapAuthRequest(BaseModel):
@@ -136,3 +136,82 @@ class CampCheckInRequest(BaseModel):
 
 class FacilityVerifyRequest(BaseModel):
     verification_status: Literal['verified', 'rejected']
+
+
+class TransportPartnerCreate(BaseModel):
+    organization_name: str = Field(..., min_length=2, max_length=200)
+    vehicle_number: str = Field(..., min_length=4, max_length=50)
+    license_number: str = Field(..., min_length=4, max_length=80)
+    cold_chain_capable: bool = True
+    district: str = 'Pune'
+    phone: str = Field(..., min_length=6, max_length=40)
+
+
+class TransportDispatchCreate(BaseModel):
+    request_id: str
+    blood_bank_id: str
+    partner_id: str
+    notes: Optional[str] = None
+
+
+class TransportStatusUpdate(BaseModel):
+    status: Literal['assigned', 'picked_up', 'in_transit', 'delivered', 'cancelled']
+    temperature_c: Optional[float] = None
+    notes: Optional[str] = None
+
+
+class TransportQrConfirmRequest(BaseModel):
+    qr_delivery_code: str
+
+
+class ColdChainLogCreate(BaseModel):
+    temperature_c: float = Field(..., ge=-40.0, le=50.0)
+    notes: Optional[str] = None
+
+
+class FamilyCircleCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=160)
+    request_id: Optional[str] = None
+
+
+class FamilyInviteRequest(BaseModel):
+    invited_email: str = Field(..., min_length=5, max_length=255)
+    member_name: str = Field(..., min_length=2, max_length=160)
+    relationship: str = 'Family'
+    is_coordinator: bool = False
+    can_view_documents: bool = False
+
+
+class FamilyConsentUpdate(BaseModel):
+    consent_status: Literal['accepted', 'revoked']
+
+
+class FamilyDocShareRequest(BaseModel):
+    document_id: str
+    member_id: str
+    is_active: bool = True
+
+
+class VolunteerProfileUpdate(BaseModel):
+    skills: list[str] = []
+    district: str = 'Pune'
+    availability_status: Literal['available', 'busy', 'offline'] = 'available'
+
+
+class VolunteerTaskCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=200)
+    description: str = ''
+    task_type: Literal['emergency_assist', 'camp_support', 'donor_outreach', 'logistics'] = 'emergency_assist'
+    district: str = 'Pune'
+    camp_id: Optional[str] = None
+    request_id: Optional[str] = None
+    assigned_volunteer_id: Optional[str] = None
+
+
+class VolunteerTaskCompleteRequest(BaseModel):
+    verified_hours: float = Field(..., ge=0.5, le=24.0)
+
+
+class DocumentOcrReviewRequest(BaseModel):
+    review_status: Literal['approved', 'rejected']
+    review_notes: str = Field(..., min_length=3, max_length=500)

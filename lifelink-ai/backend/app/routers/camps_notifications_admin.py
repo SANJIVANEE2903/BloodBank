@@ -7,15 +7,20 @@ from app.core.security import AuthUser, get_current_user, new_uuid, require_role
 from app.models.entities import (
     AuditLog,
     BloodBank,
+    BloodComponent,
     BloodInventory,
     BloodRequest,
     CampRegistration,
     DonationCamp,
+    DonationCertificate,
+    DonationHistory,
     DonorProfile,
     FraudAlert,
     Hospital,
     Notification,
     Profile,
+    TransportDispatch,
+    VolunteerProfile,
 )
 from app.schemas.domain import CampBookRequest, CampCheckInRequest, CampCreateRequest, FacilityVerifyRequest
 from app.services.audit_service import write_audit_log
@@ -88,6 +93,13 @@ def book_camp_slot(
     camp = db.query(DonationCamp).filter(DonationCamp.id == camp_id).first()
     if not camp:
         raise HTTPException(status_code=404, detail='Donation camp not found')
+    if camp.status != 'published':
+        raise HTTPException(status_code=400, detail='Camp is not open for registration')
+    if camp.slots and payload.time_slot not in camp.slots:
+        raise HTTPException(status_code=400, detail='Invalid time slot selected')
+    booked_count = db.query(CampRegistration).filter(CampRegistration.camp_id == camp_id).count()
+    if booked_count >= camp.capacity:
+        raise HTTPException(status_code=409, detail='Donation camp has reached full capacity')
     donor = db.query(DonorProfile).filter(DonorProfile.profile_id == user.profile_id).first()
     if not donor:
         raise HTTPException(status_code=400, detail='Donor profile required to book a camp slot')
@@ -148,6 +160,9 @@ def check_in_camp_donor(
     if not reg:
         raise HTTPException(status_code=404, detail='QR attendance code not found for this camp')
 
+    if reg.attendance_status == 'donated':
+        raise HTTPException(status_code=409, detail='Donor already checked in for this camp')
+
     reg.attendance_status = 'donated'
     reg.certificate_url = f'/certificates/{reg.qr_attendance_code}.pdf'
     donor = db.query(DonorProfile).filter(DonorProfile.id == reg.donor_id).first()
@@ -155,6 +170,29 @@ def check_in_camp_donor(
         donor.total_donations += 1
         donor.points += 100
         donor.last_donation_date = date.today()
+        camp = db.query(DonationCamp).filter(DonationCamp.id == camp_id).first()
+        comp = db.query(BloodComponent).filter(BloodComponent.code == 'WHOLE_BLOOD').first()
+        if comp:
+            db.add(
+                DonationHistory(
+                    donor_id=donor.id,
+                    blood_bank_id=camp.partner_bank_id if camp else None,
+                    component_id=comp.id,
+                    donation_date=date.today(),
+                    units_donated=1,
+                    medically_cleared=True,
+                    certificate_url=reg.certificate_url,
+                )
+            )
+        db.add(
+            DonationCertificate(
+                profile_id=donor.profile_id,
+                certificate_code=reg.qr_attendance_code,
+                category='camp',
+                reference_id=camp_id,
+                title=f'Blood Donation Camp Certificate ({camp.title if camp else camp_id})',
+            )
+        )
         create_notification(
             db,
             donor.profile_id,
@@ -242,6 +280,27 @@ def mark_notifications_read(
     return {'status': 'ok'}
 
 
+@router.get('/public/stats')
+def get_public_platform_stats(db: Session = Depends(get_db)):
+    inv_rows = db.query(BloodInventory).all()
+    total_units = sum(i.units_available for i in inv_rows)
+    by_group: dict[str, int] = {}
+    for inv in inv_rows:
+        by_group[inv.blood_group] = by_group.get(inv.blood_group, 0) + inv.units_available
+    return {
+        'verified_hospitals': db.query(Hospital).filter(Hospital.verification_status == 'verified').count(),
+        'verified_blood_banks': db.query(BloodBank).filter(BloodBank.verification_status == 'verified').count(),
+        'registered_donors': db.query(DonorProfile).count(),
+        'active_volunteers': db.query(VolunteerProfile).count(),
+        'total_blood_units_available': total_units,
+        'active_sos_requests': db.query(BloodRequest).filter(BloodRequest.is_sos.is_(True), BloodRequest.status != 'Completed', BloodRequest.status != 'Cancelled').count(),
+        'total_requests_served': db.query(BloodRequest).count(),
+        'upcoming_camps': db.query(DonationCamp).filter(DonationCamp.status == 'published').count(),
+        'active_transports': db.query(TransportDispatch).filter(TransportDispatch.status.in_(['assigned', 'picked_up', 'in_transit'])).count(),
+        'inventory_by_group': [{'blood_group': bg, 'units': cnt} for bg, cnt in sorted(by_group.items())],
+    }
+
+
 @router.get('/admin/overview')
 def get_admin_overview(
     user: AuthUser = Depends(require_roles('admin')),
@@ -272,7 +331,7 @@ def get_admin_overview(
                 'district': h.district,
                 'verification_status': h.verification_status,
             }
-            for h in db.query(Hospital).all()
+            for h in db.query(Hospital).filter(Hospital.verification_status == 'pending').all()
         ],
         'pending_blood_banks': [
             {
@@ -283,7 +342,7 @@ def get_admin_overview(
                 'district': b.district,
                 'verification_status': b.verification_status,
             }
-            for b in db.query(BloodBank).all()
+            for b in db.query(BloodBank).filter(BloodBank.verification_status == 'pending').all()
         ],
     }
 

@@ -11,6 +11,8 @@ from app.routers import (
     ai_analytics_fraud,
     auth_and_donors,
     camps_notifications_admin,
+    care_and_operations,
+    command_and_intelligence,
     facilities_and_inventory,
     requests_and_matching,
 )
@@ -63,3 +65,5 @@ app.include_router(requests_and_matching.router, prefix='/api/v1')
 app.include_router(facilities_and_inventory.router, prefix='/api/v1')
 app.include_router(ai_analytics_fraud.router, prefix='/api/v1')
 app.include_router(camps_notifications_admin.router, prefix='/api/v1')
+app.include_router(command_and_intelligence.router, prefix='/api/v1')
+app.include_router(care_and_operations.router, prefix='/api/v1')

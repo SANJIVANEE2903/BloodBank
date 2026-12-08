@@ -200,3 +200,162 @@ def test_full_api_workflows_and_rbac():
         )
         assert moves_res.status_code == 200
         assert len(moves_res.json()['movements']) >= 1
+
+
+def test_advanced_modules_and_security_fixes():
+    with TestClient(app) as client:
+        # 1. Public stats & regional coverage intelligence
+        stats_res = client.get('/api/v1/public/stats')
+        assert stats_res.status_code == 200
+        assert 'verified_blood_banks' in stats_res.json()
+
+        reg_res = client.get('/api/v1/analytics/regional-coverage')
+        assert reg_res.status_code == 200
+        assert len(reg_res.json()['districts']) >= 1
+
+        # 2. LifeLink Command Center RBAC + overview
+        assert (
+            client.get(
+                '/api/v1/command-center/overview',
+                headers={'X-Dev-User-Id': 'demo-donor-1', 'X-Dev-Role': 'donor'},
+            ).status_code
+            == 403
+        )
+        cc_res = client.get(
+            '/api/v1/command-center/overview',
+            headers={'X-Dev-User-Id': 'demo-admin-1', 'X-Dev-Role': 'admin'},
+        )
+        assert cc_res.status_code == 200
+        assert 'kpis' in cc_res.json() and 'supply_demand' in cc_res.json()
+
+        # 3. Tenant leak fix: donor cannot see other patients' requests via GET /requests
+        donor_reqs = client.get(
+            '/api/v1/requests',
+            headers={'X-Dev-User-Id': 'demo-donor-1', 'X-Dev-Role': 'donor'},
+        )
+        assert donor_reqs.status_code == 200
+        assert len(donor_reqs.json()['requests']) == 0
+
+        # 4. Blood Transportation Coordination + QR confirmation + Cold Chain
+        disp_res = client.post(
+            '/api/v1/transport/dispatches',
+            headers={'X-Dev-User-Id': 'demo-bank-1', 'X-Dev-Role': 'blood_bank'},
+            json={'request_id': 'req-demo-1', 'blood_bank_id': 'bank-1', 'partner_id': 'trans-1'},
+        )
+        assert disp_res.status_code == 200
+        disp_id = disp_res.json()['id']
+        qr_code = disp_res.json()['qr_delivery_code']
+
+        temp_res = client.post(
+            f'/api/v1/transport/dispatches/{disp_id}/temperature',
+            headers={'X-Dev-User-Id': 'demo-transport-1', 'X-Dev-Role': 'transport'},
+            json={'temperature_c': 4.1},
+        )
+        assert temp_res.status_code == 200
+        assert temp_res.json()['status'] == 'normal'
+
+        assert (
+            client.post(
+                f'/api/v1/transport/dispatches/{disp_id}/confirm-qr',
+                headers={'X-Dev-User-Id': 'demo-transport-1', 'X-Dev-Role': 'transport'},
+                json={'qr_delivery_code': 'WRONG-QR'},
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                f'/api/v1/transport/dispatches/{disp_id}/confirm-qr',
+                headers={'X-Dev-User-Id': 'demo-transport-1', 'X-Dev-Role': 'transport'},
+                json={'qr_delivery_code': qr_code},
+            ).status_code
+            == 200
+        )
+
+        # 5. Family Emergency Control Room (consent required)
+        circle_res = client.post(
+            '/api/v1/family/circles',
+            headers={'X-Dev-User-Id': 'demo-patient-1', 'X-Dev-Role': 'patient'},
+            json={'name': 'Kulkarni Family Room', 'request_id': 'req-demo-1'},
+        )
+        assert circle_res.status_code == 200
+        circle_id = circle_res.json()['id']
+
+        inv_res = client.post(
+            f'/api/v1/family/circles/{circle_id}/invite',
+            headers={'X-Dev-User-Id': 'demo-patient-1', 'X-Dev-Role': 'patient'},
+            json={'invited_email': 'volunteer@lifelink.demo', 'member_name': 'Meera', 'relationship': 'Sister'},
+        )
+        assert inv_res.status_code == 200
+        member_id = inv_res.json()['member_id']
+
+        consent_res = client.patch(
+            f'/api/v1/family/members/{member_id}/consent',
+            headers={'X-Dev-User-Id': 'demo-volunteer-1', 'X-Dev-Role': 'volunteer'},
+            json={'consent_status': 'accepted'},
+        )
+        assert consent_res.status_code == 200
+        assert consent_res.json()['consent_status'] == 'accepted'
+
+        # 6. Volunteer Network + Impact
+        task_res = client.post(
+            '/api/v1/volunteers/tasks',
+            headers={'X-Dev-User-Id': 'demo-org-1', 'X-Dev-Role': 'organizer'},
+            json={'title': 'Emergency Logistics Assist', 'task_type': 'emergency_assist', 'district': 'Pune'},
+        )
+        assert task_res.status_code == 200
+        task_id = task_res.json()['id']
+
+        assert (
+            client.post(
+                f'/api/v1/volunteers/tasks/{task_id}/claim',
+                headers={'X-Dev-User-Id': 'demo-volunteer-1', 'X-Dev-Role': 'volunteer'},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f'/api/v1/volunteers/tasks/{task_id}/complete',
+                headers={'X-Dev-User-Id': 'demo-org-1', 'X-Dev-Role': 'organizer'},
+                json={'verified_hours': 2.5},
+            ).status_code
+            == 200
+        )
+
+        impact_res = client.get(
+            '/api/v1/impact/me',
+            headers={'X-Dev-User-Id': 'demo-volunteer-1', 'X-Dev-Role': 'volunteer'},
+        )
+        assert impact_res.status_code == 200
+        assert impact_res.json()['volunteer_tasks_completed'] >= 1
+        assert '90-day' in impact_res.json()['medical_safeguard_notice']
+
+        # 7. Intelligent Document Processing (never auto-approved)
+        req_p = client.post(
+            '/api/v1/requests',
+            headers={'X-Dev-User-Id': 'demo-patient-1', 'X-Dev-Role': 'patient'},
+            json={
+                'patient_name': 'Doc Test Patient',
+                'blood_group': 'A+',
+                'component_code': 'PRBC',
+                'units_needed': 1,
+                'urgency': 'High',
+                'hospital_name': 'City General Trauma Hospital',
+            },
+        )
+        doc_req_id = req_p.json()['id']
+        up_res = client.post(
+            f'/api/v1/requests/{doc_req_id}/documents',
+            headers={'X-Dev-User-Id': 'demo-patient-1', 'X-Dev-Role': 'patient'},
+            files={'file': ('rx.png', b'\x89PNG\r\n\x1a\nfake-image-bytes', 'image/png')},
+        )
+        assert up_res.status_code == 200
+        assert up_res.json()['review_status'] == 'pending_review'
+        doc_id = up_res.json()['document_id']
+
+        rev_res = client.patch(
+            f'/api/v1/documents/{doc_id}/review',
+            headers={'X-Dev-User-Id': 'demo-admin-1', 'X-Dev-Role': 'admin'},
+            json={'review_status': 'approved', 'review_notes': 'Verified hospital stamp'},
+        )
+        assert rev_res.status_code == 200
+        assert rev_res.json()['verified'] is True

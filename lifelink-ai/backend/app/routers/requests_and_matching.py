@@ -1,5 +1,8 @@
+import os
+import re
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pathlib import Path
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -9,6 +12,7 @@ from app.ml.matching_engine import DonorCandidate, rank_donors_for_request
 from app.models.entities import (
     BloodComponent,
     BloodRequest,
+    DocumentOcrRecord,
     DonorMatch,
     DonorProfile,
     FraudAlert,
@@ -112,13 +116,28 @@ def create_blood_request(
 
 @router.get('/requests')
 def list_requests(
+    status: str | None = Query(default=None),
+    blood_group: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    is_sos: bool | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     query = db.query(BloodRequest)
-    if 'patient' in user.roles and not any(r in user.roles for r in ('admin', 'hospital', 'blood_bank')):
+    if not any(r in user.roles for r in ('admin', 'hospital', 'blood_bank')):
         query = query.filter(BloodRequest.requester_profile_id == user.profile_id)
-    reqs = query.order_by(BloodRequest.created_at.desc()).limit(50).all()
+    if status:
+        query = query.filter(BloodRequest.status == status)
+    if blood_group:
+        query = query.filter(BloodRequest.blood_group == blood_group)
+    if district:
+        query = query.filter(BloodRequest.district == district)
+    if is_sos is not None:
+        query = query.filter(BloodRequest.is_sos.is_(is_sos))
+    total = query.count()
+    reqs = query.order_by(BloodRequest.created_at.desc()).offset(offset).limit(limit).all()
     comp_map = {c.id: c.code for c in db.query(BloodComponent).all()}
 
     results = []
@@ -162,7 +181,7 @@ def list_requests(
                 'matches': match_payload,
             }
         )
-    return {'requests': results}
+    return {'total': total, 'limit': limit, 'offset': offset, 'requests': results}
 
 
 @router.patch('/requests/{request_id}/status')
@@ -204,19 +223,51 @@ async def upload_request_document(
     req = db.query(BloodRequest).filter(BloodRequest.id == request_id).first()
     if not req:
         raise HTTPException(status_code=404, detail='Blood request not found')
+    if req.requester_profile_id != user.profile_id and not any(r in user.roles for r in ('admin', 'hospital', 'blood_bank')):
+        raise HTTPException(status_code=403, detail='Not authorized to upload documents for this request')
+
     content = await file.read()
     file_hash = validate_uploaded_document(file.content_type or '', len(content), content)
     dup_docs = db.query(UploadedDocument).filter(UploadedDocument.file_hash == file_hash).count()
 
+    safe_name = re.sub(r'[^a-zA-Z0-9._-]', '_', os.path.basename(file.filename or 'document.bin'))[:120]
+    upload_dir = Path('uploads') / 'medical-documents' / request_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    disk_path = upload_dir / f'{file_hash[:12]}_{safe_name}'
+    disk_path.write_bytes(content)
+
     doc = UploadedDocument(
         uploader_profile_id=user.profile_id,
         request_id=request_id,
-        storage_path=f'medical-documents/{request_id}/{file.filename}',
+        storage_path=str(disk_path),
         file_hash=file_hash,
         mime_type=file.content_type or 'application/octet-stream',
         verified=False,
     )
     db.add(doc)
+    db.flush()
+
+    raw_text = ''
+    if (file.content_type or '').startswith('text/') or safe_name.lower().endswith('.txt'):
+        raw_text = content.decode('utf-8', errors='ignore')[:4000]
+    extracted_fields = {
+        'filename': safe_name,
+        'request_id': request_id,
+        'patient_name': req.patient_name,
+        'blood_group': req.blood_group,
+        'hospital_name': req.hospital_name,
+        'duplicate_hash': dup_docs > 0,
+    }
+    db.add(
+        DocumentOcrRecord(
+            document_id=doc.id,
+            extracted_text=raw_text or f'Uploaded medical document: {safe_name} ({len(content)} bytes)',
+            extracted_fields=extracted_fields,
+            ocr_confidence=0.82 if raw_text else 0.55,
+            ocr_engine='metadata_and_text_extractor',
+            review_status='pending_review',
+        )
+    )
 
     if dup_docs > 0:
         db.add(
@@ -230,7 +281,7 @@ async def upload_request_document(
 
     write_audit_log(db, user.profile_id, 'document_uploaded', 'uploaded_document', doc.id, {'duplicate_hash': dup_docs > 0})
     db.commit()
-    return {'document_id': doc.id, 'file_hash': file_hash, 'duplicate_detected': dup_docs > 0}
+    return {'document_id': doc.id, 'file_hash': file_hash, 'duplicate_detected': dup_docs > 0, 'review_status': 'pending_review'}
 
 
 @router.post('/matching/{request_id}/run')

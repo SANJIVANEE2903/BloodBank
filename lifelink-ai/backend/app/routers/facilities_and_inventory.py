@@ -152,12 +152,44 @@ def get_bank_inventory(bank_id: str, db: Session = Depends(get_db)):
     }
 
 
+@router.post('/blood-banks')
+def register_blood_bank(
+    payload: FacilityRegisterRequest,
+    user: AuthUser = Depends(require_roles('blood_bank', 'admin')),
+    db: Session = Depends(get_db),
+):
+    if db.query(BloodBank).filter(BloodBank.license_number == payload.license_number).first():
+        raise HTTPException(status_code=409, detail='License number already registered')
+    bank = BloodBank(
+        manager_profile_id=user.profile_id,
+        name=payload.name,
+        license_number=payload.license_number,
+        verification_status='pending',
+        district=payload.district,
+        address=payload.address,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        phone=payload.phone,
+    )
+    db.add(bank)
+    write_audit_log(db, user.profile_id, 'blood_bank_registered', 'blood_bank', bank.id)
+    db.commit()
+    db.refresh(bank)
+    return {'id': bank.id, 'verification_status': bank.verification_status}
+
+
 @router.post('/inventory/movements')
 def record_inventory_movement(
     payload: InventoryMovementCreate,
     user: AuthUser = Depends(require_roles('blood_bank', 'admin')),
     db: Session = Depends(get_db),
 ):
+    bank = db.query(BloodBank).filter(BloodBank.id == payload.blood_bank_id).first()
+    if not bank:
+        raise HTTPException(status_code=404, detail='Blood bank not found')
+    if 'admin' not in user.roles and bank.manager_profile_id and bank.manager_profile_id != user.profile_id:
+        raise HTTPException(status_code=403, detail='Not authorized to manage this blood bank inventory')
+
     comp = db.query(BloodComponent).filter(BloodComponent.code == payload.component_code).first()
     if not comp:
         raise HTTPException(status_code=400, detail='Invalid component code')
